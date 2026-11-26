@@ -23,7 +23,7 @@ struct PlatformDisplay: View {
             if let next = remaining.first {
                 // The station gets the line to itself, so it's never cut short.
                 HStack(alignment: .center, spacing: 16) {
-                    SplitFlapText(text: time(next), style: .largeTitle, weight: .bold, color: Self.amber)
+                    ClockText(text: time(next), style: .largeTitle, weight: .bold, design: .monospaced, color: Self.amber)
                     Text(next.name)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
@@ -34,7 +34,7 @@ struct PlatformDisplay: View {
                     if let platform = next.platform?.displayPlatform {
                         Text("Platform")
                             .fontWeight(.bold)
-                        SplitFlapText(text: platform, style: .title2, weight: .bold, color: Self.amber)
+                        ClockText(text: platform, style: .title2, weight: .bold, design: .monospaced, color: Self.amber)
                     }
                     Spacer()
                     Text(status(next))

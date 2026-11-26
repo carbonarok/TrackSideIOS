@@ -261,7 +261,7 @@ struct RouteDetailView: View {
                 HStack(spacing: 0) {
                 // Departure time
                 VStack(alignment: .leading, spacing: 2) {
-                    SplitFlapText(text: formatTimeShort(journey.departureTime), style: .title3, weight: .bold)
+                    ClockText(text: formatTimeShort(journey.departureTime), style: .title3, weight: .bold)
                     Text(journey.legs.first?.originName ?? "")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
@@ -296,7 +296,7 @@ struct RouteDetailView: View {
 
                 // Arrival time
                 VStack(alignment: .trailing, spacing: 2) {
-                    SplitFlapText(text: formatTimeShort(journey.arrivalTime), style: .title3, weight: .bold)
+                    ClockText(text: formatTimeShort(journey.arrivalTime), style: .title3, weight: .bold)
                     Text(journey.legs.last?.destinationName ?? "")
                         .font(.caption2)
                         .foregroundStyle(.secondary)

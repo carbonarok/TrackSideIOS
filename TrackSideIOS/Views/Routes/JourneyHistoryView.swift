@@ -160,16 +160,26 @@ struct JourneyHistoryView: View {
 
     // MARK: - Helpers
 
-    private func formatTime(_ date: Date) -> String {
+    // Formatters are slow to make and these run for every row, so each is
+    // made once.
+    private static let timeFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateFormat = "HH:mm"
         formatter.timeZone = TimeZone(identifier: "Europe/London")
-        return formatter.string(from: date)
+        return formatter
+    }()
+
+    private static let dateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "d MMM"
+        return formatter
+    }()
+
+    private func formatTime(_ date: Date) -> String {
+        Self.timeFormatter.string(from: date)
     }
 
     private func formatDate(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "d MMM"
-        return formatter.string(from: date)
+        Self.dateFormatter.string(from: date)
     }
 }

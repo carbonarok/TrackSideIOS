@@ -25,16 +25,16 @@ struct LiveActivityPreview: View {
                     Text("+2 min")
                         .font(.caption)
                         .fontWeight(.bold)
-                        .foregroundStyle(SplitFlap.late)
+                        .foregroundStyle(Color.delayMinor)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2)
-                        .background(SplitFlap.late.opacity(0.18), in: Capsule())
+                        .background(Color.delayMinor.opacity(0.18), in: Capsule())
                 }
             }
 
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 4) {
-                    SplitFlapText(text: "16:40", style: .title3, weight: .bold, color: SplitFlap.late)
+                    ClockText(text: "16:40", style: .title3, weight: .bold, color: Color.delayMinor)
                     Text("Clapham Junction")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -44,7 +44,7 @@ struct LiveActivityPreview: View {
                     .foregroundStyle(.secondary)
                 Spacer()
                 VStack(alignment: .trailing, spacing: 4) {
-                    SplitFlapText(text: "17:05", style: .title3, weight: .bold)
+                    ClockText(text: "17:05", style: .title3, weight: .bold)
                     Text("Woking")
                         .font(.caption)
                         .foregroundStyle(.secondary)

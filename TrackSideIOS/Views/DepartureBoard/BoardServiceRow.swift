@@ -78,10 +78,10 @@ struct BoardServiceRow: View {
     /// The booked time, as the board shows it; the status says if it's
     /// running late.
     private var time: some View {
-        SplitFlapText(
+        ClockText(
             text: clockTime(times?.public ?? times?.working) ?? "--:--",
             style: .body,
-            color: service.isCancelled ? SplitFlap.cancelled : SplitFlap.ink
+            color: service.isCancelled ? .delaySevere : .primary
         )
     }
 

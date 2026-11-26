@@ -5,7 +5,7 @@ import SwiftUI
 struct TimeDisplay: View {
     let times: Times?
     let showDelay: Bool
-    /// The size of the split-flap tiles the time is shown on.
+    /// The text style the time is shown in.
     let style: Font.TextStyle
 
     init(_ times: Times?, showDelay: Bool = true, style: Font.TextStyle = .body) {
@@ -23,7 +23,7 @@ struct TimeDisplay: View {
 
             if isCancelled {
                 // Cancelled: the booked time in red
-                SplitFlapText(text: scheduled, style: style, color: SplitFlap.cancelled)
+                ClockText(text: scheduled, style: style, color: .delaySevere)
                     .accessibilityLabel("\(scheduled), cancelled")
             } else if isChanged {
                 // Delayed/changed: scheduled struck-through above, live time below
@@ -34,7 +34,7 @@ struct TimeDisplay: View {
                         .font(.caption2)
 
                     HStack(spacing: 3) {
-                        SplitFlapText(text: live!, style: style, color: SplitFlap.ink(delayMinutes: times.delayMinutes ?? 1))
+                        ClockText(text: live!, style: style, color: .delay(minutes: max(1, times.delayMinutes ?? 1)))
 
                         if showDelay, let delay = times.delayMinutes, delay > 0 {
                             Text("+\(delay)")
@@ -47,7 +47,7 @@ struct TimeDisplay: View {
             } else {
                 // On time: clean single time
                 HStack(spacing: 3) {
-                    SplitFlapText(text: scheduled, style: style)
+                    ClockText(text: scheduled, style: style)
 
                     if times.delayed == true, times.delayMinutes == nil {
                         Text("Late")

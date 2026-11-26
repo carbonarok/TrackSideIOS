@@ -333,12 +333,12 @@ struct ServiceDetailView: View {
                                 .font(.title3)
                                 .strikethrough()
                                 .foregroundStyle(.secondary)
-                            SplitFlapText(text: live, style: .title3, weight: .bold,
-                                          color: SplitFlap.ink(delayMinutes: delay))
+                            ClockText(text: live, style: .title3, weight: .bold,
+                                      color: delay > 0 ? .delay(minutes: delay) : .primary)
                         } else {
-                            SplitFlapText(text: hasArrived ? (live ?? scheduled) : scheduled,
-                                          style: .title3, weight: .bold,
-                                          color: hasArrived ? Color(red: 0.45, green: 0.9, blue: 0.5) : SplitFlap.ink)
+                            ClockText(text: hasArrived ? (live ?? scheduled) : scheduled,
+                                      style: .title3, weight: .bold,
+                                      color: hasArrived ? .onTime : .primary)
                         }
                     }
                     .monospacedDigit()
