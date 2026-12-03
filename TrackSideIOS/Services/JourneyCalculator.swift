@@ -109,6 +109,45 @@ extension RouteLegPlan {
             arrivalPlatforms: Self.platforms(leg.preferredArrivalPlatform)
         )
     }
+
+    /// The same leg the other way, from its destination back to its origin.
+    /// The platforms swap with it: where it arrived is where it leaves from.
+    var reversed: RouteLegPlan {
+        RouteLegPlan(
+            originCode: destinationCode ?? "",
+            originName: destinationName ?? destinationCode ?? "",
+            destinationCode: originCode,
+            destinationName: originName,
+            departurePlatforms: arrivalPlatforms,
+            arrivalPlatforms: departurePlatforms
+        )
+    }
+
+    /// The same leg, with a train at any platform allowed.
+    var anyPlatform: RouteLegPlan {
+        RouteLegPlan(
+            originCode: originCode,
+            originName: originName,
+            destinationCode: destinationCode,
+            destinationName: destinationName
+        )
+    }
+
+    var hasPlatformFilters: Bool {
+        !departurePlatforms.isEmpty || !arrivalPlatforms.isEmpty
+    }
+}
+
+extension Array where Element == RouteLegPlan {
+    /// The route the other way: the last leg first, each leg turned round.
+    var returnJourney: [RouteLegPlan] {
+        reversed().map(\.reversed)
+    }
+
+    /// The route with a train at any platform allowed on every leg.
+    var ignoringPlatforms: [RouteLegPlan] {
+        map(\.anyPlatform)
+    }
 }
 
 /// Why a journey couldn't be found, worded for the person using the app.
@@ -317,6 +356,7 @@ final class JourneyCalculator {
     private let usesStore: Bool
     private var currentRun: Task<Void, Never>?
     private var lastDepartAt: Date?
+    private var lastLegs: [RouteLegPlan]?
 
     /// - Parameter usesStore: whether journeys are saved to and shown from
     ///   disk. Off in tests.
@@ -327,9 +367,21 @@ final class JourneyCalculator {
 
     /// Finds up to `count` consecutive journeys. Starting again, say after
     /// the time is changed, abandons the run already going.
-    func calculateMultiple(route: SavedRoute, departAt: Date, count: Int = 5) async {
+    /// - Parameters:
+    ///   - reversed: find journeys the other way, back to the route's start.
+    ///   - platformFilters: keep to the route's preferred platforms.
+    func calculateMultiple(
+        route: SavedRoute,
+        departAt: Date,
+        count: Int = 5,
+        reversed: Bool = false,
+        platformFilters: Bool = true
+    ) async {
+        var legs = route.sortedLegs.map(RouteLegPlan.init)
+        if reversed { legs = legs.returnJourney }
+        if !platformFilters { legs = legs.ignoringPlatforms }
         await calculateMultiple(
-            legs: route.sortedLegs.map(RouteLegPlan.init),
+            legs: legs,
             connectionBuffer: TimeInterval(LiveActivitySettings.load().minimumConnectionMinutes * 60),
             departAt: departAt,
             count: count
@@ -353,13 +405,15 @@ final class JourneyCalculator {
         let storeKey = JourneyStore.key(for: legs)
 
         // Refreshing keeps the journeys on screen until new ones arrive; a
-        // different time shouldn't show the old time's journeys meanwhile.
-        if departAt != lastDepartAt {
+        // different time, or the route the other way or with other
+        // platforms, shouldn't show the old journeys meanwhile.
+        if departAt != lastDepartAt || legs != lastLegs {
             journeys = []
             journey = nil
             showingSavedFrom = nil
         }
         lastDepartAt = departAt
+        lastLegs = legs
         isCalculating = true
         error = nil
         updateFailure = nil

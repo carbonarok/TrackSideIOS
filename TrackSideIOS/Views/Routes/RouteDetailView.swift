@@ -13,6 +13,10 @@ struct RouteDetailView: View {
     /// same journeys, and the open one shouldn't snap shut.
     @State private var expandedJourneyKey: String?
     @State private var trackingError: String?
+    /// Searching the route the other way, back to where it starts.
+    @State private var isReversed = false
+    /// Keeping to the route's preferred platforms. Off, any train will do.
+    @State private var usesPlatformFilters = true
     /// Grows with the text size, so times don't get cut off.
     @ScaledMetric(relativeTo: .title3) private var journeyTimeWidth: CGFloat = 104
 
@@ -42,7 +46,7 @@ struct RouteDetailView: View {
         .navigationTitle(route.name)
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            await calculator.calculateMultiple(route: route, departAt: departureTime)
+            await recalculate()
         }
         .sensoryFeedback(trigger: activeTracker?.isTracking == true) { _, tracking in
             tracking ? .success : .impact(weight: .light)
@@ -104,21 +108,34 @@ struct RouteDetailView: View {
 
     // MARK: - Journey Controls
 
-    /// When to leave: a date picker, and a way back to now.
+    /// Which way, when to leave, and whether to keep to the route's
+    /// platforms.
     private var journeyControls: some View {
-        HStack(spacing: 12) {
-            DatePicker(selection: $departureTime, displayedComponents: [.date, .hourAndMinute]) {
-                Label("Leaving", systemImage: "clock")
-                    .labelStyle(.titleAndIcon)
-                    .foregroundStyle(.secondary)
-            }
-            .datePickerStyle(.compact)
+        VStack(alignment: .leading, spacing: 8) {
+            directionRow
 
-            Button("Now") {
-                departureTime = Date()
+            HStack(spacing: 12) {
+                DatePicker(selection: $departureTime, displayedComponents: [.date, .hourAndMinute]) {
+                    Label("Leaving", systemImage: "clock")
+                        .labelStyle(.titleAndIcon)
+                        .foregroundStyle(.secondary)
+                }
+                .datePickerStyle(.compact)
+
+                Button("Now") {
+                    departureTime = Date()
+                }
+                .buttonStyle(.bordered)
+                .disabled(abs(departureTime.timeIntervalSinceNow) < 60)
             }
-            .buttonStyle(.bordered)
-            .disabled(abs(departureTime.timeIntervalSinceNow) < 60)
+
+            if routeHasPlatformFilters {
+                Toggle(isOn: $usesPlatformFilters) {
+                    Label("Platform Filters", systemImage: "line.3.horizontal.decrease.circle")
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityHint("Off, trains at any platform are shown")
+            }
         }
         .padding(.horizontal)
         .padding(.vertical, 10)
@@ -126,11 +143,68 @@ struct RouteDetailView: View {
         .onChange(of: departureTime) {
             Task { await recalculate() }
         }
+        .onChange(of: isReversed) {
+            expandedJourneyKey = nil
+            Task { await recalculate() }
+        }
+        .onChange(of: usesPlatformFilters) {
+            Task { await recalculate() }
+        }
         .sensoryFeedback(.selection, trigger: departureTime)
+        .sensoryFeedback(.selection, trigger: usesPlatformFilters)
+        .sensoryFeedback(.impact(weight: .light), trigger: isReversed)
+    }
+
+    /// Where the journeys go from and to, and a button to turn them round.
+    private var directionRow: some View {
+        let legs = route.sortedLegs
+        let start = legs.first?.originName ?? ""
+        let end = legs.last.map { $0.destinationName ?? $0.destinationCode ?? "" } ?? ""
+        let (from, to) = isReversed ? (end, start) : (start, end)
+
+        return HStack(spacing: 12) {
+            Text("\(from) → \(to)")
+                .font(.subheadline)
+                .fontWeight(.semibold)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .contentTransition(.opacity)
+                .accessibilityLabel("From \(from) to \(to)")
+
+            Spacer(minLength: 0)
+
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    isReversed.toggle()
+                }
+            } label: {
+                Label("Reverse", systemImage: "arrow.left.arrow.right")
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .disabled(!canReverse)
+            .accessibilityHint("Shows journeys the other way, from \(to) to \(from)")
+            .accessibilityIdentifier("reverseRoute")
+        }
+    }
+
+    /// Whether any leg keeps to particular platforms.
+    private var routeHasPlatformFilters: Bool {
+        route.sortedLegs.map(RouteLegPlan.init).contains(where: \.hasPlatformFilters)
+    }
+
+    /// Turning round needs every leg to have somewhere it goes.
+    private var canReverse: Bool {
+        route.sortedLegs.allSatisfy { !($0.destinationCode ?? "").isEmpty }
     }
 
     private func recalculate() async {
-        await calculator.calculateMultiple(route: route, departAt: departureTime)
+        await calculator.calculateMultiple(
+            route: route,
+            departAt: departureTime,
+            reversed: isReversed,
+            platformFilters: usesPlatformFilters
+        )
     }
 
     /// Earlier and later journeys than the ones listed, as on a journey

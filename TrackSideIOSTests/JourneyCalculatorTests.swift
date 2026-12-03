@@ -123,6 +123,58 @@ struct JourneyCalculatorTests {
         #expect(timetable.boardRequests <= 6)
     }
 
+    @Test("Finds journeys the other way along a route")
+    func returnJourney() async throws {
+        let timetable = FakeTimetable()
+        timetable.add(Train("OUT", "WAT", "08:00", "CLJ", "08:10"))
+        timetable.add(Train("ONWARD", "CLJ", "08:20", "WOK", "08:50"))
+        timetable.add(Train("HOME1", "WOK", "08:00", "CLJ", "08:30"))
+        timetable.add(Train("HOME2", "CLJ", "08:40", "WAT", "08:50"))
+
+        let route = [leg("WAT", "CLJ"), leg("CLJ", "WOK")]
+        let journeys = await find(timetable, legs: route.returnJourney, at: "07:55", count: 1)
+
+        #expect(journeys.first?.legs.map(\.service.uid) == ["HOME1", "HOME2"])
+        #expect(journeys.first?.legs.first?.originName == "WOK")
+        #expect(journeys.first?.legs.last?.destinationCode == "WAT")
+    }
+
+    @Test("Turning a route round swaps each leg's platforms")
+    func returnJourneyPlatforms() {
+        let route = [
+            RouteLegPlan(originCode: "WAT", originName: "Waterloo", destinationCode: "CLJ", destinationName: "Clapham",
+                         departurePlatforms: ["5"], arrivalPlatforms: ["9"]),
+            RouteLegPlan(originCode: "CLJ", originName: "Clapham", destinationCode: "WOK", destinationName: "Woking",
+                         departurePlatforms: ["10"], arrivalPlatforms: ["2"]),
+        ]
+
+        let back = route.returnJourney
+
+        #expect(back.map(\.originCode) == ["WOK", "CLJ"])
+        #expect(back.map(\.destinationCode) == ["CLJ", "WAT"])
+        #expect(back.map(\.originName) == ["Woking", "Clapham"])
+        #expect(back[0].departurePlatforms == ["2"])
+        #expect(back[0].arrivalPlatforms == ["10"])
+        #expect(back[1].departurePlatforms == ["9"])
+        #expect(back[1].arrivalPlatforms == ["5"])
+        #expect(back.returnJourney == route)
+    }
+
+    @Test("With platform filters off, a train at any platform is taken")
+    func ignoringPlatforms() async throws {
+        let timetable = FakeTimetable()
+        timetable.add(Train("FAST", "WAT", "08:00", "WOK", "08:30", arrivalPlatform: "1"))
+        timetable.add(Train("SLOW", "WAT", "08:05", "WOK", "08:50", arrivalPlatform: "2"))
+        let route = [leg("WAT", "WOK", arrivalPlatforms: ["2"])]
+
+        let filtered = await find(timetable, legs: route, at: "07:55", count: 1)
+        let unfiltered = await find(timetable, legs: route.ignoringPlatforms, at: "07:55", count: 1)
+
+        #expect(filtered.first?.legs.first?.service.uid == "SLOW")
+        #expect(unfiltered.first?.legs.first?.service.uid == "FAST")
+        #expect(route.ignoringPlatforms.allSatisfy { !$0.hasPlatformFilters })
+    }
+
     // MARK: - Helpers
 
     private func find(

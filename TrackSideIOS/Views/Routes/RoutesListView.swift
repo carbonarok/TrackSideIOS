@@ -81,29 +81,38 @@ struct RoutesListView: View {
     }
 
     private func routeRow(_ route: SavedRoute) -> some View {
-        let legs = route.sortedLegs
-        let from = legs.first?.originName ?? ""
-        let to = legs.last.map { $0.destinationName ?? $0.destinationCode ?? "" } ?? ""
-        let changes = legs.dropFirst().map(\.originName)
+        let stations = Self.stations(along: route.sortedLegs)
 
         return VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(route.name)
                     .font(.headline)
-                Text("\(from) → \(to)")
+                Text(stations.joined(separator: " → "))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                if !changes.isEmpty {
-                    Text("Change at \(changes.formatted(.list(type: .and)))")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
+                    .lineLimit(2)
+                    .accessibilityLabel(stations.joined(separator: " to "))
             }
             NextJourneyLine(route: route)
         }
         .padding(.vertical, 6)
+    }
+
+    /// The stations a route starts at, changes at and ends at, in order.
+    /// Where one train gets in and the next leaves from somewhere else
+    /// (a walk between stations), both are listed.
+    private static func stations(along legs: [SavedLeg]) -> [String] {
+        var stations: [(code: String, name: String)] = []
+        for leg in legs {
+            let ends = [
+                (leg.originCode, leg.originName),
+                (leg.destinationCode ?? "", leg.destinationName ?? ""),
+            ]
+            for (code, name) in ends where !code.isEmpty && stations.last?.code != code {
+                stations.append((code, name.isEmpty ? code : name))
+            }
+        }
+        return stations.map(\.name)
     }
 
     private var orderedRoutes: [SavedRoute] {
